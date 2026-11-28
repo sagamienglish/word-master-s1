@@ -1,5 +1,6 @@
-/* Home reactions never award EXP or change learning records. */
-let buddyLastTap = 0, buddyTapIndex = 0, buddyPreviousMessage = '', buddyRecentLearning = null;
+/* Buddy reactions are visual only. */
+const buddyReactions = new WeakMap();
+let buddyRecentLearning = null;
 const buddyDailyLines = {
  'blue-dragon':['草むらの向こう、見に行こうか。','次の冒険も、一緒に行こう。'],
  'amber-fox':['あの草むら、何か光った！','新しい単語、見つけに行こう！'],
@@ -20,42 +21,77 @@ const buddyDailyLines = {
  'gear-ferret':['準備よし。いつでもいけるよ！','気になるところ、確かめてみよう。'],
  'coral-axolotl':['会えてうれしいな。','今日は何を見つけよう？'],
  'star-fox':['まだ知らない相棒、いるかな？','あっちの草むらも気になる！'],
- 'cloud-horse':['風が気持ちいいね。','きみのペースで、どこまでも。']
+ 'cloud-horse':['風が気持ちいいね。','きみのペースで、どこまでも。'],
+ 'sun-bear':['胸がぽかぽかしてきたよ。','今日も、いい一日にしよう！'],
+ 'mist-rhino':['霧の向こうに、道が見えてきたよ。','足元に気をつけて。一緒に行こう。'],
+ 'shadow-hedgehog':['きみの影と、ぼくの影。並んでるね。','静かに行けば、新しい発見があるかも。'],
+ 'quake-bison':['しっかり踏みしめて、次の一歩だ。','準備はできてるよ。さあ、進もう！'],
+ 'gravity-ram':['肩の力を抜くと、足取りも軽くなるよ。','ひと息ついたら、また進もう。'],
+ 'tide-shark':['いい波が来た。ついておいで！','流れに乗って、次までひと泳ぎ。'],
+ 'ink-kraken':['墨で何を描こうかな。','知らない言葉で、海図を広げよう。'],
+ 'clock-mantis':['いいタイミング。きみを待ってたよ。','あわてず、次の一手を考えよう。'],
+ 'venom-gator':['水辺で待ってたよ。行こうか。','じっと待つのも、得意なんだ。'],
+ 'sigil-cobra':['この模様、どこまでつながると思う？','きみとなら、次の謎も解けそうだ。']
 };
 function noteBuddyLearning(amount){buddyRecentLearning={amount,time:Date.now()};}
-function getMascotMessage(){
- const s=getCompanionState(),g=companionGrowth(s.owned[s.active].xp),r=s.ticketReward;
- const lines=[];
+function getBuddyLines(state,id,inCollection){
+ const growth=companionGrowth(state.owned[id].xp);
+ const nearLevelUp=growth.remaining>0 && growth.remaining<=30
+  ? [`あと${growth.remaining} EXPで、レベルアップ！`] : [];
+ const personal=buddyDailyLines[id]||buddyDailyLines['blue-dragon'];
+ if(inCollection)return [...personal,...nearLevelUp];
+ const reward=state.ticketReward,lines=[];
  if(buddyRecentLearning && Date.now()-buddyRecentLearning.time<300000)lines.push(`さっきの学習で、${buddyRecentLearning.amount} EXP増えたね！`);
- if(Object.keys(s.owned).length<20){
-  if(r.lastEarned===companionTicketDate())lines.push('今日のチケット、手に入れたね！');
-  else {const remaining=Math.max(0,companionTicketCost()-r.progress);if(remaining>0 && remaining<=20)lines.push(`あと${remaining} EXPで、チケットが手に入るよ。`);}
+ if(Object.keys(state.owned).length<companionCatalog.length){
+  if(reward.lastEarned===companionTicketDate())lines.push('今日のチケット、手に入れたね！');
+  else {const remaining=Math.max(0,companionTicketCost()-reward.progress);if(remaining>0 && remaining<=20)lines.push(`あと${remaining} EXPで、チケットが手に入るよ。`);}
  }
- if(g.remaining>0 && g.remaining<=30)lines.push(`あと${g.remaining} EXPで、レベルアップ！`);
+ lines.push(...nearLevelUp);
  const catWords=wordData.filter(w=>w.cat===currentCategory);
  if(catWords.some(w=>wordStatus[w.en]==='x'))lines.push('前に迷った単語、一緒に見直そう。');
  if(!buddyRecentLearning)lines.push('今日は、どの単語からいく？');
- lines.push(...(buddyDailyLines[s.active]||buddyDailyLines['blue-dragon']));
- const candidates=lines.filter(line=>line!==buddyPreviousMessage);
- buddyPreviousMessage=candidates[buddyTapIndex % candidates.length];buddyTapIndex++;
- return buddyPreviousMessage;
+ return [...lines,...personal];
 }
 function handleMascotTap(event){
- const now=Date.now();if(now-buddyLastTap<800)return;buddyLastTap=now;
- if(event) showBuddyTouch(event);
- const art=document.querySelector('#mascot-container .companion-art');
- if(art){art.classList.remove('buddy-hello','buddy-sway','buddy-proud');void art.offsetWidth;art.classList.add(['buddy-hello','buddy-sway','buddy-proud'][buddyTapIndex%3]);}
- showMascotBubble(getMascotMessage());
+ playBuddyReaction(document.getElementById('mascot-container'),document.getElementById('mascot-bubble'),event);
 }
-function showMascotBubble(text){
- const bubble=document.getElementById('mascot-bubble');clearTimeout(showMascotBubble.timer);
- bubble.textContent=text;bubble.classList.remove('hidden');
- showMascotBubble.timer=setTimeout(()=>bubble.classList.add('hidden'),3800);
+function handleCompanionDetailTap(event,id){
+ playBuddyReaction(event.currentTarget.parentElement,document.getElementById('companion-detail-bubble'),event,id);
+}
+function playBuddyReaction(host,bubble,event,id){
+ const state=getCompanionState(),companionId=id??state.active,now=Date.now();
+ if(!host||!bubble||!state.owned[companionId])return;
+ let reaction=buddyReactions.get(host);
+ if(!reaction){
+  reaction={lastTap:-Infinity,index:0,message:'',timer:null};
+  buddyReactions.set(host,reaction);
+ }
+ if(now-reaction.lastTap<800)return;
+ reaction.lastTap=now;
+ if(event)showBuddyTouch(event,host);
+ const art=host.querySelector('.companion-art');
+ const animations=['buddy-hello','buddy-sway','buddy-proud'];
+ if(art){
+  art.classList.remove(...animations);
+  void art.offsetWidth;
+  art.classList.add(animations[reaction.index%animations.length]);
+ }
+ const lines=getBuddyLines(state,companionId,id!==undefined);
+ const lineIndex=reaction.index%lines.length;
+ reaction.message=lines[lineIndex]===reaction.message?lines[(lineIndex+1)%lines.length]:lines[lineIndex];
+ reaction.index++;
+ clearTimeout(reaction.timer);
+ bubble.textContent=reaction.message;
+ bubble.classList.remove('hidden');
+ reaction.timer=setTimeout(()=>{
+  bubble.classList.add('hidden');
+  bubble.textContent='';
+ },3800);
 }
 
-function showBuddyTouch(event){
+function showBuddyTouch(event,host){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const host=document.getElementById('mascot-container'),rect=host.getBoundingClientRect();
+ const rect=host.getBoundingClientRect();
  const x=event.detail===0?rect.width/2:Math.max(0,Math.min(rect.width,event.clientX-rect.left));
  const y=event.detail===0?rect.height/2:Math.max(0,Math.min(rect.height,event.clientY-rect.top));
  host.querySelectorAll('.buddy-touch').forEach(node=>node.remove());
