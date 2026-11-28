@@ -2436,14 +2436,23 @@
             const samePartAllCategories = sentenceQuestionData.filter(question => question.part === target.part && question.answer !== target.answer);
             const sameCategory = sentenceQuestionData.filter(question => question.cat === target.cat && question.answer !== target.answer);
             const uniqueAnswers = [];
-            const seen = new Set([target.answer]);
+            const seen = new Set([target.answer.toLowerCase()]);
             [...shuffle(samePart), ...shuffle(samePartAllCategories), ...shuffle(sameCategory)].forEach(question => {
-                if(!seen.has(question.answer)) {
-                    seen.add(question.answer);
+                const key = question.answer.toLowerCase();
+                if(!seen.has(key)) {
+                    seen.add(key);
                     uniqueAnswers.push(question.answer);
                 }
             });
             return shuffle([target.answer, ...uniqueAnswers.slice(0, 3)]);
+        }
+        function getSentenceChoiceLabel(answer, target) {
+            const label = answer.toLowerCase();
+            const blankIndex = target.sentence.search(/\(\s*\)/);
+            if(blankIndex === -1) return label;
+            const prefix = target.sentence.slice(0, blankIndex).trimEnd();
+            const startsSentence = !prefix || /[.!?]$/.test(prefix);
+            return startsSentence ? label.charAt(0).toUpperCase() + label.slice(1) : label;
         }
         function renderHighlightedSentence(container, target) {
             const fullSentence = target.full;
@@ -2483,7 +2492,7 @@
                 const btn = document.createElement('button');
                 btn.dataset.answer = answer;
                 btn.className = 'w-full bg-surface border-2 border-slate-200 text-slate-700 font-bold py-4 px-3 rounded-xl text-lg shadow-sm cursor-pointer hover:border-primary transition-colors';
-                btn.innerText = answer;
+                btn.innerText = getSentenceChoiceLabel(answer, target);
                 btn.onclick = () => handleSentenceChoice(answer, btn);
                 container.appendChild(btn);
             });
@@ -2549,7 +2558,7 @@
                     btn.type = 'button';
                     btn.dataset.answer = answer;
                     btn.className = 'min-w-0 h-8 px-1.5 rounded-lg border border-slate-200 bg-surface text-slate-700 text-[10px] md:text-xs font-bold truncate hover:border-primary cursor-pointer transition-colors';
-                    btn.innerText = answer;
+                    btn.innerText = getSentenceChoiceLabel(answer, target);
                     btn.onclick = () => selectBatchSentenceChoice(index, answer, btn);
                     options.appendChild(btn);
                 });
