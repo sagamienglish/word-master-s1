@@ -1,5 +1,9 @@
 let targets=['consider','provide','suggest','protect','depend','increase','allow','prevent','require','develop'].map(w=>window.exampleQuestions.find(e=>e.en===w));
-const bosses=[{name:'石竜ガルド',image:'assets/boss-stone-dragon-anime.png',music:'boss1.mp3'},{name:'炎鳥イグニス',image:'assets/companions/flare-phoenix-stage-3.png',music:'boss2.mp3'},{name:'符狼ルーン',image:'assets/companions/rune-wolf-stage-3.png',music:'boss3.mp3'}];
+const bosses=[
+ {name:'石竜ガルド',image:'assets/boss-stone-dragon-anime.png',music:'boss1.mp3',battlefield:'grotto'},
+ {name:'炎鳥イグニス',image:'assets/companions/flare-phoenix-stage-3.png',music:'boss2.mp3',battlefield:'ridge'},
+ {name:'符狼ルーン',image:'assets/companions/rune-wolf-stage-3.png',music:'boss3.mp3',battlefield:'forest'}
+];
 let selectedBoss=0,musicOn=false;
 let index=0,bossHp=100,allyHp=100,hints=2,letters=[],marks=[],cursor=0,phase='question',assisted=false,deadline=0,nextTimer,clearTimer;
 const el=id=>document.getElementById(id);
@@ -36,7 +40,21 @@ function updateMusicButton(){el('music-toggle').textContent=musicOn?'BGM オン'
 async function playMusic(){try{await el('bgm').play();musicOn=true;el('music-status').textContent='';updateMusicButton()}catch{musicOn=false;el('music-status').textContent='BGM オンを押して再生';updateMusicButton()}}
 function toggleMusic(){if(musicOn)stopMusic();else playMusic()}
 function setVolume(n){el('bgm').volume=Number(n)/100}
-function pickBoss(i){selectedBoss=i;el('boss').src=bosses[i].image;el('boss').alt=bosses[i].name;el('boss-name').textContent=bosses[i].name;el('bgm').src=bosses[i].music;el('bgm').load();document.querySelectorAll('.boss-option').forEach((b,j)=>{b.classList.toggle('selected',i===j);b.setAttribute('aria-pressed',String(i===j))})}
+function pickBoss(i){
+ selectedBoss=i;
+ const boss=bosses[i];
+ const battlefields=[boss.battlefield,boss.battlefield,'meadow','ravine'];
+ el('stage').dataset.battlefield=battlefields[Math.floor(Math.random()*battlefields.length)];
+ el('boss').src=boss.image;
+ el('boss').alt=boss.name;
+ el('boss-name').textContent=boss.name;
+ el('bgm').src=boss.music;
+ el('bgm').load();
+ document.querySelectorAll('.boss-option').forEach((b,j)=>{
+  b.classList.toggle('selected',i===j);
+  b.setAttribute('aria-pressed',String(i===j));
+ });
+}
 function chooseAgain(){if(dailyBridge&&dailyStarted){window.parent.closeDailyBoss();return}stopMusic();clearTimeout(nextTimer);clearTimeout(clearTimer);if(window.speechSynthesis)speechSynthesis.cancel();phase='selection';el('result').classList.add('hidden');el('selection').classList.remove('hidden');el('boss').classList.remove('defeated','hurting','casting');el('ally').classList.remove('hurting','attacking');pickBoss(Math.floor(Math.random()*bosses.length));el('start-battle').focus()}
 async function startBattle(){if(dailyBridge){if(dailyStarted)return;el('start-battle').disabled=true;if(!await dailyBridge.claim()){el('start-battle').textContent='今日の挑戦は終了しました';return}dailyStarted=true;} index=0;bossHp=100;allyHp=100;hints=2;el('selection').classList.add('hidden');setVolume(el('music-volume').value);el('bgm').currentTime=0;playMusic();render()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMusic()});
