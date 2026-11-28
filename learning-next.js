@@ -51,7 +51,7 @@ function renderCompanionGoal(){
  const c=companionCatalog.find(c=>c.id===s.active),g=companionGrowth(s.owned[c.id].xp);
  const target=g.stage<3?(g.stage===1?200:800):3500;
  const text=g.level===10?`${c.name}は最高レベルに到達！`:`${c.name}の${g.stage===1?'成長':g.stage===2?'覚醒':'最高レベル'}まで、あと${Math.max(0,target-s.owned[c.id].xp)} EXP`;
- host.innerHTML=`<div><strong>${owned.length===20?'次は、お気に入りを育てよう。':'相棒の育成目標'}</strong><p>${text}</p></div><span>覚醒 ${awakened} / ${companionCatalog.length}体</span>`;
+ host.innerHTML=`<div><strong>${owned.length===companionCatalog.length?'次は、お気に入りを育てよう。':'相棒の育成目標'}</strong><p>${text}</p></div><span>覚醒 ${awakened} / ${companionCatalog.length}体</span>`;
 }
 const learningBackupKeys = new Set(["wm_studio_v1_boss_daily","wm_studio_v1_last_category","wm_studio_v1_sec","wm_studio_v1_date","wm_studio_v1_streak","wm_studio_v1_word_status","wm_studio_v1_cpu","wm_studio_v1_stamina","wm_studio_v1_stamina_time","wm_studio_v1_category_exp","wm_studio_v1_exp","wm_studio_v1_learn_review","wm_studio_v1_weekly_study","wm_studio_v1_last_run","wm_studio_v1_theme","wm_studio_v1_mastery_history","wm_studio_v1_review_schedule","wm_studio_v1_companion_collection_v1"]);
 function captureLearningBackup(){
